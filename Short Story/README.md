@@ -22,7 +22,7 @@
 | Deliverable | Link |
 |---|---|
 | 📰 Medium Article | [ADD MEDIUM LINK](https://medium.com/@archana.shivashankar/stop-rewriting-the-reward-how-garden-engineers-one-reward-for-a-whole-family-of-multi-agent-tasks-b4bee7beb70e) |
-| 🎞️ Slide Deck | [GARDEN_slides.pptx]([slides/GARDEN_slides.pptx](https://docs.google.com/presentation/d/1bkMwe93_HuzOCOEVNiIJp3useXBfblYWeaqve9Ypssc/edit?usp=sharing)) |
+| 🎞️ Slide Deck | [GARDEN_slides.pptx](https://docs.google.com/presentation/d/1bkMwe93_HuzOCOEVNiIJp3useXBfblYWeaqve9Ypssc/edit?usp=sharing) |
 | 🎬 Video | [ADD VIDEO LINK](https://drive.google.com/file/d/1YKmgAeZpiLU4NTn2849dAIGLblPteCoR/view?usp=sharing) |
  
 ---
