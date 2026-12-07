@@ -3,6 +3,7 @@
 **CMPE 297 · Midterm project:** a minimal always-on personal agent, built to show how the pieces of an agent that lives on a server fit together. The pieces are an **inbox**, **timers**, **memory**, **permissions** and an **outbox**, built around a pluggable coding-agent SDK (the Claude Agent SDK, any coding CLI, or an offline scripted brain).
 
 > 🎥 **Video walkthrough & demo:** `https://drive.google.com/file/d/19gVFDxpoe3_3e0JzYsZQ2YpGFFHYH1HJ/view?usp=sharing`
+> 🎥 **PDF:** `doc/project.pdf`
 
 ![Live dashboard](docs/dashboard.png)
 *The live dashboard (`aoh run`, then http://127.0.0.1:8765). The top strip is the architecture itself, with live counters. Below it are the five pieces, a web chat and the audit trail of every run. In the screenshot, a `git push` was denied and an `rm` is waiting for approval.*
