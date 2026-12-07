@@ -1,0 +1,18 @@
+# docker compose up -d     then open http://127.0.0.1:8765
+services:
+  harness:
+    build: .
+    restart: unless-stopped          # always on: comes back after crashes and reboots
+    environment:
+      - ANTHROPIC_API_KEY            # or CLAUDE_CODE_OAUTH_TOKEN (from `claude setup-token`)
+      - CLAUDE_CODE_OAUTH_TOKEN
+      - AOH_TELEGRAM_TOKEN
+      - AOH_TELEGRAM_CHAT_ID
+      - AOH_BACKEND=claude
+      - AOH_GATEWAY_HOST=0.0.0.0     # inside the container; the port below is still local-only
+      - TZ=America/Los_Angeles       # timers like "at 6pm" use this
+    volumes:
+      - ./data:/data                 # database, logs, workspace + memory survive rebuilds
+      - ./config.toml:/data/config.toml:ro
+    ports:
+      - "127.0.0.1:8765:8765"        # local only; use Tailscale / SSH tunnel to reach it remotely

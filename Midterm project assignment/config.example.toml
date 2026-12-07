@@ -1,0 +1,32 @@
+# Copy to config.toml and edit. Secrets (API keys, Telegram token) come from
+# environment variables, never from this file.
+
+backend = "scripted"            # "claude" (Claude Agent SDK) | "cli" (any coding CLI) | "scripted" (offline)
+model = "claude-sonnet-4-5"     # claude backend only
+cli_command = ["codex", "exec", "--sandbox", "read-only"]   # cli backend only; prompt is appended
+
+session_idle_minutes = 60       # resume the chat session if it was used this recently
+reflect_cron = "0 3 * * *"      # nightly memory consolidation (local time)
+
+[budgets]
+max_turns = 30                  # tool-loop steps per run
+max_run_usd = 1.00              # per run (enforced by the SDK)
+max_daily_usd = 10.00           # per day (enforced by the worker)
+run_timeout_s = 900
+approval_timeout_s = 300        # an unanswered approval counts as "deny"
+max_schedules = 10
+
+[gateway]
+gateway_host = "127.0.0.1"      # keep it local; reach it over Tailscale or an SSH tunnel
+gateway_port = 8765
+
+[permissions]
+default = "ask"                 # for anything no rule matches
+# Your rules come before the built-in ones (aoh/permissions.py); first match wins.
+# `pattern` is a glob over the command (Bash), path (Read/Write/Edit) or URL (WebFetch).
+rules = [
+  { tool = "Bash", pattern = "git add*",    decision = "allow" },
+  { tool = "Bash", pattern = "git commit*", decision = "allow" },
+  { tool = "Bash", pattern = "docker *",    decision = "ask" },
+  { tool = "WebFetch", pattern = "*internal.example.com*", decision = "deny" },
+]

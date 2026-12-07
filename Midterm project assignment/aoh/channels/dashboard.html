@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>always-on harness</title>
+<style>
+  :root {
+    --bg: #0f1115; --panel: #171a21; --line: #262b36; --text: #e6e8ee; --dim: #8b93a7;
+    --inbox: #5b9cff; --timer: #f2b544; --memory: #b58cff; --perm: #ff7a6b; --outbox: #4fd1a5;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 14px/1.45 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+  header { display: flex; align-items: center; gap: 14px; padding: 14px 22px; border-bottom: 1px solid var(--line); }
+  header h1 { font-size: 17px; margin: 0; font-weight: 650; letter-spacing: .2px; }
+  .pill { font: 12px var(--mono); padding: 3px 9px; border-radius: 99px; background: #222733; color: var(--dim); }
+  .pill.busy { background: #1d3a2f; color: var(--outbox); }
+  .spacer { flex: 1; }
+
+  /* the architecture strip: the five pieces, live */
+  .flow { display: grid; grid-template-columns: 1fr 26px 1fr 26px 1.3fr 26px 1fr 26px 1fr;
+          align-items: center; gap: 0; padding: 18px 22px 6px; }
+  .node { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px;
+          text-align: center; transition: box-shadow .3s, border-color .3s; }
+  .node b { display: block; font-size: 13px; }
+  .node span { font: 22px var(--mono); }
+  .node small { display: block; color: var(--dim); font-size: 11.5px; }
+  .node.flash { box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 45%, transparent); border-color: var(--c); }
+  .arrow { text-align: center; color: var(--dim); font-size: 18px; }
+  .brain { --c: var(--outbox); }
+  .brain.busy { animation: pulse 1s infinite; border-color: var(--outbox); }
+  @keyframes pulse { 50% { box-shadow: 0 0 0 6px rgba(79,209,165,.18); } }
+  .side { display: grid; grid-template-columns: 1fr 26px 1fr 26px 1.3fr 26px 1fr 26px 1fr; padding: 0 22px; }
+  .side .node { margin-top: 8px; }
+  .vline { text-align: center; color: var(--dim); }
+
+  main { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; padding: 14px 22px 28px; }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; min-height: 230px;
+            display: flex; flex-direction: column; overflow: hidden; }
+  section h2 { margin: 0; padding: 10px 14px; font-size: 13px; border-bottom: 1px solid var(--line);
+               display: flex; gap: 8px; align-items: center; }
+  section h2 i { width: 9px; height: 9px; border-radius: 3px; background: var(--c); display: inline-block; }
+  .list { overflow: auto; max-height: 300px; padding: 6px 0; }
+  .row { padding: 6px 14px; border-bottom: 1px dashed #20242e; font-size: 13px; }
+  .row:last-child { border-bottom: 0; }
+  .meta { font: 11.5px var(--mono); color: var(--dim); }
+  .tag { font: 11px var(--mono); padding: 1px 6px; border-radius: 5px; background: #232836; margin-right: 4px; }
+  .s-pending { color: var(--timer); } .s-processing { color: var(--outbox); } .s-done, .s-sent, .s-approved { color: #7fd49b; }
+  .s-failed, .s-denied, .s-expired { color: var(--perm); }
+  pre { white-space: pre-wrap; margin: 3px 0 0; font: 12.5px/1.4 var(--mono); }
+  .wide { grid-column: span 3; }
+  .chat { display: flex; flex-direction: column; }
+  .msgs { flex: 1; overflow: auto; max-height: 260px; padding: 10px 14px; display: flex; flex-direction: column; gap: 8px; }
+  .bubble { padding: 7px 11px; border-radius: 12px; max-width: 85%; white-space: pre-wrap; font-size: 13.5px; }
+  .me { align-self: flex-end; background: #24406e; }
+  .bot { align-self: flex-start; background: #20262f; }
+  .bot.approval { border: 1px solid var(--perm); }
+  form { display: flex; gap: 8px; padding: 10px; border-top: 1px solid var(--line); }
+  input { flex: 1; background: #0f1218; border: 1px solid var(--line); color: var(--text); border-radius: 8px;
+          padding: 8px 10px; font: inherit; }
+  button { background: #2a3142; color: var(--text); border: 1px solid #39425a; border-radius: 8px;
+           padding: 6px 12px; font: inherit; cursor: pointer; }
+  button.ok { background: #1f4a37; border-color: #2c6a4f; } button.no { background: #4a2323; border-color: #6a2c2c; }
+  table { width: 100%; border-collapse: collapse; font: 12.5px var(--mono); }
+  td, th { text-align: left; padding: 5px 14px; border-bottom: 1px dashed #20242e; }
+  th { color: var(--dim); font-weight: 500; }
+  .empty { color: var(--dim); padding: 10px 14px; font-size: 13px; }
+  @media (max-width: 1000px) { main { grid-template-columns: 1fr; } .wide { grid-column: auto; }
+    .flow, .side { grid-template-columns: 1fr; } .arrow, .vline { display: none; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>always-on harness</h1>
+  <span class="pill" id="busy">idle</span>
+  <span class="pill" id="spent">$0.0000 today</span>
+  <span class="spacer"></span>
+  <span class="meta">live · polling every second</span>
+</header>
+
+<div class="flow">
+  <div class="node" style="--c:var(--inbox)" id="n-channels"><b>Channels</b><small>CLI · Web · Telegram</small></div>
+  <div class="arrow">→</div>
+  <div class="node" style="--c:var(--inbox)" id="n-inbox"><b>Inbox</b><span id="c-inbox">0</span><small>pending events</small></div>
+  <div class="arrow">→</div>
+  <div class="node brain" id="n-brain"><b>Worker + brain</b><span id="c-runs">0</span><small>runs · one at a time</small></div>
+  <div class="arrow">→</div>
+  <div class="node" style="--c:var(--outbox)" id="n-outbox"><b>Outbox</b><span id="c-outbox">0</span><small>messages sent</small></div>
+  <div class="arrow">→</div>
+  <div class="node" style="--c:var(--outbox)"><b>Channels</b><small>delivered to you</small></div>
+</div>
+<div class="side">
+  <div></div><div></div>
+  <div class="node" style="--c:var(--timer)" id="n-timers"><b>Timers ↑</b><span id="c-timers">0</span><small>fire into the inbox</small></div>
+  <div></div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+    <div class="node" style="--c:var(--memory)" id="n-memory"><b>Memory</b><span id="c-memory">0</span><small>facts on disk</small></div>
+    <div class="node" style="--c:var(--perm)" id="n-perm"><b>Permissions</b><span id="c-perm">0</span><small>waiting for you</small></div>
+  </div>
+  <div></div><div></div><div></div><div></div>
+</div>
+
+<main>
+  <section style="--c:var(--inbox)"><h2><i></i>Inbox <span class="meta">events table</span></h2><div class="list" id="inbox"></div></section>
+  <section class="chat" style="--c:var(--outbox)"><h2><i></i>Chat <span class="meta">web channel</span></h2>
+    <div class="msgs" id="msgs"></div>
+    <form id="send"><input id="text" autocomplete="off" placeholder="Message your agent… (try: remind me in 30 seconds to stretch)"><button>Send</button></form>
+  </section>
+  <section style="--c:var(--outbox)"><h2><i></i>Outbox <span class="meta">outbox table, all channels</span></h2><div class="list" id="outbox"></div></section>
+
+  <section style="--c:var(--timer)"><h2><i></i>Timers <span class="meta">pending</span></h2><div class="list" id="timers"></div></section>
+  <section style="--c:var(--perm)"><h2><i></i>Permissions <span class="meta">approvals</span></h2><div class="list" id="approvals"></div></section>
+  <section style="--c:var(--memory)"><h2><i></i>Memory <span class="meta">workspace/memory/</span></h2><div class="list" id="memory"></div></section>
+
+  <section class="wide" style="--c:var(--dim)"><h2><i></i>Runs <span class="meta">audit trail: one row per agent run</span></h2>
+    <div class="list"><table><thead><tr><th>#</th><th>events</th><th>backend</th><th>status</th><th>tools</th><th>tokens in/out</th><th>cost</th><th>secs</th><th>when (UTC)</th></tr></thead><tbody id="runs"></tbody></table></div>
+  </section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const last = {};
+
+function flash(id, value) {
+  if (last[id] !== undefined && last[id] !== value) {
+    const n = $(id); n.classList.add("flash"); setTimeout(() => n.classList.remove("flash"), 900);
+  }
+  last[id] = value;
+}
+
+function bubble(text, cls) {
+  const b = document.createElement("div");
+  b.className = "bubble " + cls; b.textContent = text;
+  $("msgs").appendChild(b); $("msgs").scrollTop = 1e9;
+}
+
+async function decide(id, verdict) {
+  await fetch(`/api/approvals/${id}/${verdict}`, {method: "POST"});
+  refresh();
+}
+
+async function refresh() {
+  let s;
+  try { s = await (await fetch("/api/state")).json(); } catch { return; }
+  const pendingIn = s.inbox.filter(e => e.status === "pending").length;
+  const pendingAp = s.approvals.filter(a => a.status === "pending").length;
+  const facts = Object.values(s.memory.topics).reduce((n, f) => n + f.length, 0);
+  const sent = s.outbox.length ? s.outbox[0].id : 0;
+  $("c-inbox").textContent = pendingIn; $("c-timers").textContent = s.timers.length;
+  $("c-memory").textContent = facts; $("c-perm").textContent = pendingAp;
+  $("c-outbox").textContent = sent; $("c-runs").textContent = s.runs.length ? s.runs[0].id : 0;
+  flash("n-inbox", s.inbox.length ? s.inbox[0].id : 0); flash("n-outbox", sent);
+  flash("n-timers", s.timers.map(t => t.id + t.due_at).join()); flash("n-memory", facts); flash("n-perm", pendingAp);
+  $("n-brain").classList.toggle("busy", s.processing > 0);
+  $("busy").textContent = s.processing ? "agent running" : "idle";
+  $("busy").classList.toggle("busy", s.processing > 0);
+  $("spent").textContent = `$${s.spent_today.toFixed(4)} today`;
+
+  $("inbox").innerHTML = s.inbox.map(e => `<div class="row"><span class="meta">#${e.id} ${esc(e.created_at.slice(11))}</span>
+      <span class="tag">${esc(e.source)}</span><span class="tag s-${e.status}">${e.status}</span><pre>${esc(e.text)}</pre></div>`).join("")
+      || `<div class="empty">Nothing yet. Everything that wakes the agent lands here.</div>`;
+  $("outbox").innerHTML = s.outbox.map(o => `<div class="row"><span class="meta">#${o.id}</span>
+      <span class="tag">→ ${esc(o.channel)}</span><span class="tag">${o.kind}</span><span class="tag s-${o.status}">${o.status}</span><pre>${esc(o.text)}</pre></div>`).join("")
+      || `<div class="empty">Everything the agent says to you goes through here.</div>`;
+  $("timers").innerHTML = s.timers.map(t => `<div class="row"><span class="meta">#${t.id} due ${esc(t.due_at)} UTC</span>
+      ${t.cron ? `<span class="tag">cron ${esc(t.cron)}</span>` : `<span class="tag">once</span>`}<span class="tag">${esc(t.created_by)}</span><pre>${esc(t.prompt)}</pre></div>`).join("")
+      || `<div class="empty">No timers.</div>`;
+  $("approvals").innerHTML = s.approvals.map(a => `<div class="row"><span class="meta">#${a.id} ${esc(a.tool)}</span>
+      <span class="tag s-${a.status}">${a.status}</span><pre>${esc(a.request)}</pre><div class="meta">${esc(a.reason || "")}</div>
+      ${a.status === "pending" ? `<div style="margin-top:6px;display:flex;gap:6px"><button class="ok" onclick="decide(${a.id},'approve')">Approve</button><button class="no" onclick="decide(${a.id},'deny')">Deny</button></div>` : ""}</div>`).join("")
+      || `<div class="empty">No approvals yet. Risky tool calls wait here for you.</div>`;
+  const topics = Object.entries(s.memory.topics);
+  $("memory").innerHTML = `<div class="row"><span class="tag">instructions.md</span><pre>${esc(s.memory.instructions)}</pre></div>` +
+      topics.map(([t, f]) => `<div class="row"><span class="tag">notes/${esc(t)}.md</span><pre>${f.map(x => "- " + esc(x)).join("\n")}</pre></div>`).join("");
+  $("runs").innerHTML = s.runs.map(r => `<tr><td>${r.id}</td><td>${esc(r.event_ids)}</td><td>${esc(r.backend)}</td>
+      <td class="s-${r.status === 'ok' ? 'done' : 'failed'}">${r.status}</td><td>${r.tool_calls}</td><td>${r.input_tokens}/${r.output_tokens}</td>
+      <td>$${(+r.cost_usd).toFixed(4)}</td><td>${(+r.duration_s).toFixed(1)}</td><td>${esc(r.created_at)}</td></tr>`).join("");
+
+  for (const m of await (await fetch("/api/web/messages")).json())
+    bubble(m.text, "bot" + (m.kind === "approval" ? " approval" : ""));
+}
+
+$("send").onsubmit = async e => {
+  e.preventDefault();
+  const text = $("text").value.trim(); if (!text) return;
+  $("text").value = ""; bubble(text, "me");
+  await fetch("/api/message", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({text})});
+  refresh();
+};
+refresh(); setInterval(refresh, 1000);
+</script>
+</body>
+</html>
