@@ -9,7 +9,6 @@ injection**, **tool poisoning** and **PII exfiltration**, and it benchmarks ligh
 
 | Deliverable | Link |
 |---|---|
-| 🎥 Presentation video (YouTube) | **https://youtu.be/REPLACE_WITH_YOUR_VIDEO_ID** |
 | 🎥 Video files in this repo | [`video/`](video/): captioned silent version, narrated version, `.srt` captions, narration script |
 | 📊 Slide deck (PowerPoint) | [`slides/AgentShield_presentation.pptx`](slides/AgentShield_presentation.pptx) · [PDF](slides/AgentShield_presentation.pdf) |
 | 📄 Project report | [`REPORT.md`](REPORT.md): Abstract, Introduction, Related Work, Data, Methods, Experiments & Results, Conclusion |
