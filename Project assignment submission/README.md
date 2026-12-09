@@ -1,7 +1,15 @@
 # 🛡️ AgentShield — Red-Teaming & Lightweight Guardrails for Tool-Using LLM Agents
 
 **CMPE 297 · Emerging Topics in AI · San José State University · Fall 2026 — Term project**
-**Team:** Archana S. · *[Teammate 2]* · *[Teammate 3]*
+## Team Members
+
+| Member | Role and Contribution |
+|---|---|
+| Pratham Gala | AgentShield architecture, sandbox environment, attack modeling, and presentation |
+| Parth Maradia | Guardrail implementation, ML detector, benchmarking, testing, and deployment |
+| Akshata Madavi | Dataset preparation, CRISP-DM methodology, experiments, results analysis, and presentation |
+| Archana Shivashankar | AgentShield architecture, Project integration, Gradio demo, documentation, slides, video coordination, and presentation |
+
 
 AgentShield is a sandboxed red-teaming and defence harness for tool-using LLM agents. It tests **indirect prompt
 injection**, **tool poisoning** and **PII exfiltration**, and it benchmarks lightweight guardrail middleware on
