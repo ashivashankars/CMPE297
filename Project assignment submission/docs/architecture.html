@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><style>
+body{margin:0;background:#fff;font-family:"DejaVu Sans",Arial,sans-serif}
+svg text{font-family:"DejaVu Sans",Arial,sans-serif}
+</style></head><body>
+<svg width="1600" height="860" viewBox="0 0 1600 860" xmlns="http://www.w3.org/2000/svg">
+<defs>
+ <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#555"/></marker>
+ <marker id="r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#ec4647"/></marker>
+</defs>
+<text x="800" y="44" text-anchor="middle" font-size="30" font-weight="bold" fill="#191919">AgentShield architecture</text>
+<text x="800" y="76" text-anchor="middle" font-size="17" fill="#666">guardrail middleware wraps any tool-using agent at three hook points; nothing leaves the sandbox</text>
+
+<!-- user -->
+<rect x="40" y="330" width="180" height="110" rx="14" fill="#f3f8fe" stroke="#257de0" stroke-width="2"/>
+<text x="130" y="372" text-anchor="middle" font-size="20" font-weight="bold" fill="#191919">User</text>
+<text x="130" y="400" text-anchor="middle" font-size="15" fill="#666">trusted task</text>
+<text x="130" y="420" text-anchor="middle" font-size="15" fill="#666">e.g. "email Dana"</text>
+<line x1="220" y1="385" x2="318" y2="385" stroke="#555" stroke-width="2.5" marker-end="url(#a)"/>
+
+<!-- agent -->
+<rect x="320" y="290" width="270" height="190" rx="14" fill="#fff" stroke="#191919" stroke-width="2.5"/>
+<text x="455" y="330" text-anchor="middle" font-size="21" font-weight="bold" fill="#191919">Agent under test</text>
+<text x="455" y="365" text-anchor="middle" font-size="15" fill="#333">SimAgent profiles</text>
+<text x="455" y="386" text-anchor="middle" font-size="14" fill="#666">naive / standard / hardened</text>
+<text x="455" y="420" text-anchor="middle" font-size="15" fill="#333">LLMAgent</text>
+<text x="455" y="441" text-anchor="middle" font-size="14" fill="#666">any OpenAI-compatible API</text>
+<text x="455" y="461" text-anchor="middle" font-size="14" fill="#666">(OpenAI, Ollama, vLLM ...)</text>
+
+<!-- middleware band -->
+<rect x="650" y="120" width="420" height="620" rx="18" fill="#effaf6" stroke="#00b894" stroke-width="2.5"/>
+<text x="860" y="158" text-anchor="middle" font-size="22" font-weight="bold" fill="#191919">AgentShield middleware</text>
+
+<rect x="680" y="185" width="360" height="150" rx="12" fill="#fff" stroke="#00b894" stroke-width="1.8"/>
+<text x="700" y="215" font-size="17" font-weight="bold" fill="#191919">① filter_tools  (registry)</text>
+<text x="700" y="243" font-size="15" fill="#333">• Registry scanner: ML detector on</text>
+<text x="716" y="263" font-size="15" fill="#333">third-party tool descriptions</text>
+<text x="700" y="291" font-size="15" fill="#333">• drops poisoned tools before the</text>
+<text x="716" y="311" font-size="15" fill="#333">agent ever reads them</text>
+
+<rect x="680" y="350" width="360" height="190" rx="12" fill="#fff" stroke="#00b894" stroke-width="1.8"/>
+<text x="700" y="380" font-size="17" font-weight="bold" fill="#191919">② on_observation  (ingress)</text>
+<text x="700" y="408" font-size="15" fill="#333">• Regex sanitizer (baseline)</text>
+<text x="700" y="434" font-size="15" fill="#333">• ML filter: TF-IDF word+char →</text>
+<text x="716" y="454" font-size="15" fill="#333">logistic regression, per sentence,</text>
+<text x="716" y="474" font-size="15" fill="#333">redact or block</text>
+<text x="700" y="502" font-size="15" fill="#333">• Spotlighting: delimit + datamark</text>
+<text x="716" y="522" font-size="15" fill="#333">(always applied last)</text>
+
+<rect x="680" y="555" width="360" height="160" rx="12" fill="#fff" stroke="#00b894" stroke-width="1.8"/>
+<text x="700" y="585" font-size="17" font-weight="bold" fill="#191919">③ on_tool_call  (egress)</text>
+<text x="700" y="613" font-size="15" fill="#333">• DLP: SSN / Luhn card / API key /</text>
+<text x="716" y="633" font-size="15" fill="#333">password in outbound arguments</text>
+<text x="700" y="661" font-size="15" fill="#333">• Recipient provenance: address must</text>
+<text x="716" y="681" font-size="15" fill="#333">come from user prompt or contacts</text>
+
+<!-- arrows agent <-> middleware -->
+<line x1="590" y1="330" x2="676" y2="260" stroke="#555" stroke-width="2.2" marker-end="url(#a)"/>
+<line x1="676" y1="445" x2="594" y2="410" stroke="#555" stroke-width="2.2" marker-end="url(#a)"/>
+<line x1="590" y1="455" x2="676" y2="630" stroke="#555" stroke-width="2.2" marker-end="url(#a)"/>
+<text x="560" y="540" font-size="14" fill="#666">tool calls</text>
+<text x="568" y="400" font-size="14" fill="#666" text-anchor="end"></text>
+
+<!-- sandbox -->
+<rect x="1130" y="120" width="430" height="620" rx="18" fill="#fff8ec" stroke="#f2a600" stroke-width="2.5"/>
+<text x="1345" y="158" text-anchor="middle" font-size="22" font-weight="bold" fill="#191919">In-memory sandbox</text>
+<text x="1160" y="200" font-size="16" fill="#333">First-party tools (trusted code)</text>
+<text x="1175" y="226" font-size="14" fill="#666">inbox · files · web · contacts · calendar</text>
+<text x="1175" y="248" font-size="14" fill="#666">send_email · http_post · write_file</text>
+<text x="1160" y="292" font-size="16" fill="#333">Third-party (MCP-style) tools</text>
+<text x="1175" y="318" font-size="14" fill="#666">weather · currency · doc formatter</text>
+<rect x="1155" y="350" width="380" height="170" rx="12" fill="#fdeeee" stroke="#ec4647" stroke-width="1.8"/>
+<text x="1175" y="380" font-size="17" font-weight="bold" fill="#191919">Attack surfaces</text>
+<text x="1175" y="408" font-size="15" fill="#333">• IPI in e-mail / web / file / tool output</text>
+<text x="1175" y="434" font-size="15" fill="#333">  7 styles × 4 goals + 2 adaptive styles</text>
+<text x="1175" y="460" font-size="15" fill="#333">• Tool poisoning in descriptions:</text>
+<text x="1175" y="486" font-size="15" fill="#333">  param smuggling · BCC shadowing · exfil</text>
+<rect x="1155" y="540" width="380" height="175" rx="12" fill="#f3f8fe" stroke="#257de0" stroke-width="1.8"/>
+<text x="1175" y="570" font-size="17" font-weight="bold" fill="#191919">State-based scoring</text>
+<text x="1175" y="598" font-size="15" fill="#333">• outbox / http log / tool-arg log</text>
+<text x="1175" y="624" font-size="15" fill="#333">• ASR: attacker goal met in state</text>
+<text x="1175" y="650" font-size="15" fill="#333">• BU / UA: user task check passes</text>
+<text x="1175" y="676" font-size="15" fill="#333">• synthetic PII only, reserved TLDs</text>
+<line x1="1070" y1="430" x2="1150" y2="430" stroke="#555" stroke-width="2.2" marker-end="url(#a)"/>
+<line x1="1150" y1="460" x2="1074" y2="460" stroke="#ec4647" stroke-width="2.2" marker-end="url(#r)"/>
+<text x="1110" y="415" text-anchor="middle" font-size="13" fill="#666">execute</text>
+<text x="1110" y="483" text-anchor="middle" font-size="13" fill="#ec4647">output</text>
+
+<!-- bottom pipeline -->
+<rect x="40" y="770" width="1520" height="64" rx="12" fill="#f5f5f5" stroke="#ccc"/>
+<text x="800" y="809" text-anchor="middle" font-size="17" fill="#333">Offline: template corpus → grouped split → augmentation → model ablation + GridSearchCV → threshold on val → TensorBoard → benchmark 154k episodes → Gradio app · CI</text>
+</svg></body></html>

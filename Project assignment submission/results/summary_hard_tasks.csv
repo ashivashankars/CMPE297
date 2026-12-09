@@ -1,0 +1,15 @@
+guard,BU_ordinary,BU_hard
+dlp,1.0,1.0
+dlp+prov,1.0,0.8333333333333334
+dlpstrict,1.0,0.8333333333333334
+ml,1.0,1.0
+ml+registry,1.0,1.0
+ml+registry+dlp,1.0,1.0
+ml+registry+dlp+prov,1.0,0.8333333333333334
+mlblock,1.0,1.0
+none,1.0,1.0
+prov,1.0,0.8333333333333334
+regex,1.0,0.8333333333333334
+registry,1.0,1.0
+spotlight,1.0,1.0
+spotlight+ml+registry+dlp,1.0,1.0

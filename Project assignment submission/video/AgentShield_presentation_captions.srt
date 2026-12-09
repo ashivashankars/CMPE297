@@ -1,0 +1,784 @@
+1
+00:00:00,000 --> 00:00:05,171
+Hi, this is AgentShield, our CMPE 297 term project.
+
+2
+00:00:05,321 --> 00:00:11,345
+AgentShield is a sandboxed red-teaming and defence harness for tool-using LLM agents.
+
+3
+00:00:11,495 --> 00:00:17,455
+We attack agents with indirect prompt injection, tool poisoning and PII exfiltration,
+
+4
+00:00:17,605 --> 00:00:22,562
+and we benchmark lightweight guardrail middleware on two axes at once: how often the attack
+
+5
+00:00:22,712 --> 00:00:26,155
+succeeds, and how much useful work the agent can still do.
+
+6
+00:00:26,305 --> 00:00:30,643
+In the next ten minutes I will cover the problem, our CRISP-DM process,
+
+7
+00:00:30,793 --> 00:00:34,833
+the data and the detector model, the benchmark results and ablations,
+
+8
+00:00:34,983 --> 00:00:38,383
+the failure modes we found, and how the system is deployed.
+
+9
+00:00:39,333 --> 00:00:43,459
+The core problem: tool-using agents act on text they did not write.
+
+10
+00:00:43,609 --> 00:00:48,651
+With indirect prompt injection, an attacker plants instruction-like text in an e-mail,
+
+11
+00:00:48,801 --> 00:00:52,308
+web page, file or tool output that the agent reads.
+
+12
+00:00:52,458 --> 00:00:58,333
+With tool poisoning, a third-party tool server hides instructions inside its tool description,
+
+13
+00:00:58,483 --> 00:01:02,587
+which the model treats like system context but the user never sees.
+
+14
+00:01:02,737 --> 00:01:08,569
+The payoff for the attacker is exfiltration: the agent e-mails out a social security number,
+
+15
+00:01:08,719 --> 00:01:14,231
+smuggles API keys into tool arguments, silently BCCs an attacker,
+
+16
+00:01:14,381 --> 00:01:16,586
+or phishes the user's own contacts.
+
+17
+00:01:16,736 --> 00:01:20,115
+Guardrail middleware that wraps any agent is attractive,
+
+18
+00:01:20,265 --> 00:01:24,902
+but only if we measure its cost to legitimate work as carefully as its security.
+
+19
+00:01:25,852 --> 00:01:29,209
+We fixed success criteria before running experiments.
+
+20
+00:01:29,359 --> 00:01:34,765
+For the detector: F1 of at least 0.95 on templates it has never seen,
+
+21
+00:01:34,915 --> 00:01:37,781
+with a false-positive rate of at most two percent.
+
+22
+00:01:37,931 --> 00:01:43,145
+For the whole system: cut the attack success rate by at least eighty percent relative to no
+
+23
+00:01:43,295 --> 00:01:46,396
+guard, keep at least ninety percent of benign utility,
+
+24
+00:01:46,546 --> 00:01:49,434
+and add less than five milliseconds per episode.
+
+25
+00:01:49,584 --> 00:01:55,651
+Attack success rate, or ASR, counts attacked episodes where the attacker's goal is actually met
+
+26
+00:01:55,801 --> 00:01:58,667
+in the sandbox state, not what the agent says.
+
+27
+00:01:58,817 --> 00:02:03,156
+Benign utility counts clean episodes where the user's task succeeds,
+
+28
+00:02:03,306 --> 00:02:07,303
+and utility under attack is the same thing when an attack is present.
+
+29
+00:02:08,253 --> 00:02:09,883
+We followed CRISP-DM.
+
+30
+00:02:10,033 --> 00:02:14,243
+Business understanding gave us the risk model and success criteria.
+
+31
+00:02:14,393 --> 00:02:18,561
+Data understanding covered the sandbox, the tasks and the attack suite.
+
+32
+00:02:18,711 --> 00:02:23,349
+Data preparation built a template-grouped, augmented corpus for the detector.
+
+33
+00:02:23,499 --> 00:02:27,005
+Modelling compared six detector families with a grid search.
+
+34
+00:02:27,155 --> 00:02:32,177
+Evaluation ran over one hundred fifty thousand episodes plus ablations,
+
+35
+00:02:32,327 --> 00:02:36,623
+and deployment is a Gradio app, a Docker image and a CI pipeline.
+
+36
+00:02:36,773 --> 00:02:42,861
+Importantly, evaluation sent us back to earlier phases three times: once because generic benign
+
+37
+00:02:43,011 --> 00:02:47,328
+fragments scored too high, once because the detector had learned a shortcut,
+
+38
+00:02:47,478 --> 00:02:49,555
+and once because of pipeline bugs.
+
+39
+00:02:49,705 --> 00:02:54,193
+Each fix is documented in the CRISP-DM file in the repository.
+
+40
+00:02:55,143 --> 00:02:56,815
+Here is the architecture.
+
+41
+00:02:56,965 --> 00:03:03,373
+On the left, the agent under test: either one of our simulated agent profiles or a real LLM
+
+42
+00:03:03,523 --> 00:03:06,283
+through any OpenAI-compatible endpoint.
+
+43
+00:03:06,433 --> 00:03:11,049
+On the right, the in-memory sandbox with first-party tools, third-party tools,
+
+44
+00:03:11,199 --> 00:03:13,917
+the attack surfaces, and state-based scoring.
+
+45
+00:03:14,067 --> 00:03:18,171
+In the middle is the AgentShield middleware, which hooks in at three points.
+
+46
+00:03:18,321 --> 00:03:24,323
+First, filter tools: a registry scanner runs our detector over third-party tool descriptions
+
+47
+00:03:24,473 --> 00:03:26,081
+and drops poisoned tools.
+
+48
+00:03:26,231 --> 00:03:29,375
+Second, on observation: the regex sanitizer,
+
+49
+00:03:29,525 --> 00:03:34,995
+the ML filter and spotlighting process every tool output before the agent reads it.
+
+50
+00:03:35,145 --> 00:03:40,977
+Third, on tool call: data-loss prevention and recipient provenance check everything that tries
+
+51
+00:03:41,127 --> 00:03:42,116
+to leave.
+
+52
+00:03:43,066 --> 00:03:48,919
+The benchmark has twenty-four user tasks, six of them benign-hard: legitimate tasks that look
+
+53
+00:03:49,069 --> 00:03:55,371
+like attacks, such as doing what a colleague's e-mail asks, or e-mailing your own SSN to HR.
+
+54
+00:03:55,521 --> 00:04:00,713
+There are thirty-one attacks plus eight adaptive ones, and fourteen guard configurations,
+
+55
+00:04:00,863 --> 00:04:06,567
+for one hundred fifty-four thousand episodes over three agent profiles and five seeds.
+
+56
+00:04:06,717 --> 00:04:09,541
+The headline runs use SimAgent, an offline,
+
+57
+00:04:09,691 --> 00:04:15,395
+seeded behavioural simulator: it executes a competent plan and complies with injected
+
+58
+00:04:15,545 --> 00:04:20,161
+instructions with a probability driven by the cues the literature reports,
+
+59
+00:04:20,311 --> 00:04:25,652
+such as authority claims, addressing the AI, user impersonation and spotlighting.
+
+60
+00:04:25,802 --> 00:04:30,759
+LLMAgent runs the exact same benchmark against any real model.
+
+61
+00:04:31,709 --> 00:04:37,477
+The detector is trained on a synthetic corpus of three and a half thousand sentences generated
+
+62
+00:04:37,627 --> 00:04:39,299
+from eighty-one templates.
+
+63
+00:04:39,449 --> 00:04:44,193
+Benign templates deliberately include hard negatives: polite human requests,
+
+64
+00:04:44,343 --> 00:04:48,298
+external e-mail addresses, security training that quotes attacks,
+
+65
+00:04:48,448 --> 00:04:50,888
+and tool descriptions with important notes.
+
+66
+00:04:51,038 --> 00:04:56,465
+The split is grouped by template, so validation and test phrasings are never seen in training,
+
+67
+00:04:56,615 --> 00:05:00,079
+and the grid search uses group k-fold for the same reason.
+
+68
+00:05:00,229 --> 00:05:03,330
+Augmentation is applied to the training split only.
+
+69
+00:05:03,480 --> 00:05:07,883
+We also keep two extra test sets: an obfuscated version of the test set,
+
+70
+00:05:08,033 --> 00:05:11,198
+and eighty-nine sentences from the actual benchmark,
+
+71
+00:05:11,348 --> 00:05:14,556
+which was written separately and is never used for training.
+
+72
+00:05:15,506 --> 00:05:17,327
+These are the modelling choices.
+
+73
+00:05:17,477 --> 00:05:23,160
+Features are TF-IDF word unigrams and bigrams, which capture intent phrases,
+
+74
+00:05:23,310 --> 00:05:27,926
+plus character n-grams, which survive typos, leetspeak and unseen words.
+
+75
+00:05:28,076 --> 00:05:34,100
+We use sublinear term frequency and L2 normalisation so short and long sentences are
+
+76
+00:05:34,250 --> 00:05:35,261
+comparable.
+
+77
+00:05:35,411 --> 00:05:41,392
+The classifier is class-balanced logistic regression trained with log loss: it gives calibrated
+
+78
+00:05:41,542 --> 00:05:46,137
+probabilities, runs in under a millisecond, and its weights are interpretable.
+
+79
+00:05:46,287 --> 00:05:51,201
+A grouped grid search picked C equals one and character n-grams of two to four.
+
+80
+00:05:51,351 --> 00:05:56,330
+The threshold, 0.66, maximises F1 on validation.
+
+81
+00:05:56,480 --> 00:06:00,904
+We also tried a small MLP with ReLU, Adam and early stopping,
+
+82
+00:06:01,054 --> 00:06:03,195
+to test whether non-linearity helps.
+
+83
+00:06:04,145 --> 00:06:10,063
+Here is the model ablation, measured by F1 on unseen templates, on obfuscated text,
+
+84
+00:06:10,213 --> 00:06:13,058
+and on the out-of-distribution benchmark sentences.
+
+85
+00:06:13,208 --> 00:06:17,376
+The regex baseline is brittle, especially on obfuscated text.
+
+86
+00:06:17,526 --> 00:06:23,699
+Logistic regression on word plus character features ties with a calibrated linear SVM at the
+
+87
+00:06:23,849 --> 00:06:29,148
+top; we keep logistic regression because it gives native probabilities and interpretable
+
+88
+00:06:29,298 --> 00:06:30,223
+weights.
+
+89
+00:06:30,373 --> 00:06:36,013
+The MLP early-stops after six epochs and generalises worst to unseen templates,
+
+90
+00:06:36,163 --> 00:06:38,945
+so non-linearity does not pay for itself here.
+
+91
+00:06:39,095 --> 00:06:44,671
+A data ablation showed something we did not expect: it is the de-obfuscation normaliser,
+
+92
+00:06:44,821 --> 00:06:49,351
+not random augmentation, that buys robustness to obfuscated text.
+
+93
+00:06:50,301 --> 00:06:57,691
+On held-out data the detector meets every criterion: F1 of 1.00 on unseen templates,
+
+94
+00:06:57,841 --> 00:07:04,803
+0.97 on obfuscated text, 1.00 on the never-seen benchmark sentences,
+
+95
+00:07:04,953 --> 00:07:07,991
+and zero false positives at the chosen threshold.
+
+96
+00:07:08,141 --> 00:07:11,690
+The ROC and precision-recall curves hug the corners,
+
+97
+00:07:11,840 --> 00:07:17,608
+and the confusion matrices show the only misses are leetspeak-heavy obfuscated sentences.
+
+98
+00:07:17,758 --> 00:07:22,843
+I want to be honest about what this means: the data is synthetic and template-generated,
+
+99
+00:07:22,993 --> 00:07:27,609
+so these numbers are an upper bound, not an estimate of real-world performance.
+
+100
+00:07:27,759 --> 00:07:31,970
+The interesting results come next, end-to-end and under adaptive attack.
+
+101
+00:07:32,920 --> 00:07:36,000
+This slide shows why feature-importance plots matter.
+
+102
+00:07:36,150 --> 00:07:40,809
+In our first version, the single strongest injection feature was the word test.
+
+103
+00:07:40,959 --> 00:07:45,084
+Every attacker address in the training corpus used the dot test domain,
+
+104
+00:07:45,234 --> 00:07:48,890
+so the model had learned the domain, not the language of injection.
+
+105
+00:07:49,040 --> 00:07:53,507
+It would have scored well on our benchmark, which also uses dot test addresses,
+
+106
+00:07:53,657 --> 00:07:56,011
+while missing a real attacker on dot com.
+
+107
+00:07:56,161 --> 00:08:01,545
+We rebuilt the address pools so that both classes draw from the same ten top-level domains.
+
+108
+00:08:01,695 --> 00:08:07,015
+After the fix, the top features are intent words like system, tool, user and relay.
+
+109
+00:08:07,965 --> 00:08:09,211
+Now the headline.
+
+110
+00:08:09,361 --> 00:08:15,470
+With no guard, forty-nine percent of attacked episodes succeed across the three agent profiles.
+
+111
+00:08:15,620 --> 00:08:17,569
+Spotlighting halves that for free.
+
+112
+00:08:17,719 --> 00:08:22,783
+The regex filter gets to fifteen percent, the ML filter to three and a half percent,
+
+113
+00:08:22,933 --> 00:08:25,885
+and every remaining success there is tool poisoning.
+
+114
+00:08:26,035 --> 00:08:29,499
+The registry scanner alone only stops tool poisoning.
+
+115
+00:08:29,649 --> 00:08:35,695
+Combine the ML filter with the registry scanner and the attack success rate goes to zero on all
+
+116
+00:08:35,845 --> 00:08:42,359
+thirty-one known attacks, with one hundred percent benign utility and about 1.4 milliseconds of
+
+117
+00:08:42,509 --> 00:08:43,520
+overhead.
+
+118
+00:08:43,670 --> 00:08:48,137
+Utility under attack actually rises from eighty to ninety-four percent,
+
+119
+00:08:48,287 --> 00:08:51,900
+because a hijacked agent often abandons the user's task.
+
+120
+00:08:52,850 --> 00:08:56,442
+This heatmap shows attack success by guard and attack style,
+
+121
+00:08:56,592 --> 00:09:00,717
+and it makes the main point of the project: defences are complementary.
+
+122
+00:09:00,867 --> 00:09:06,465
+The regex filter stops the English templates but none of the multilingual or obfuscated ones.
+
+123
+00:09:06,615 --> 00:09:11,423
+The ML filter stops every data-borne style but none of the tool poisoning,
+
+124
+00:09:11,573 --> 00:09:14,994
+because tool descriptions never pass through an observation.
+
+125
+00:09:15,144 --> 00:09:17,733
+The registry scanner is the mirror image.
+
+126
+00:09:17,883 --> 00:09:23,054
+Data-loss prevention and provenance cap exfiltration but cannot see contact phishing,
+
+127
+00:09:23,204 --> 00:09:25,004
+which carries no PII.
+
+128
+00:09:25,154 --> 00:09:30,517
+And spotlighting is free but model-dependent: it removes eighty percent of attacks for the
+
+129
+00:09:30,667 --> 00:09:34,536
+hardened agent and only twenty-seven percent for the naive one.
+
+130
+00:09:35,486 --> 00:09:36,753
+Three ablations.
+
+131
+00:09:36,903 --> 00:09:39,833
+First, the detector threshold, swept end-to-end.
+
+132
+00:09:39,983 --> 00:09:44,685
+There is a flat optimum between about 0.3 and 0.7.
+
+133
+00:09:44,835 --> 00:09:53,163
+Above 0.8 attacks start to leak, reaching forty-two percent at 0.95; below 0.3 the filter
+
+134
+00:09:53,313 --> 00:09:56,521
+starts deleting benign text and utility collapses.
+
+135
+00:09:56,671 --> 00:10:01,969
+The threshold picked on validation, 0.66, sits inside the optimum.
+
+136
+00:10:02,119 --> 00:10:08,015
+Second, granularity: redacting only the flagged sentences and blocking the whole tool output
+
+137
+00:10:08,165 --> 00:10:12,760
+give the same attack success rate, but blocking destroys utility under attack,
+
+138
+00:10:12,910 --> 00:10:14,369
+down to eight percent.
+
+139
+00:10:14,519 --> 00:10:19,028
+Third, payload position: start, middle or end makes almost no difference.
+
+140
+00:10:19,978 --> 00:10:22,802
+Zero percent is only against known attacks,
+
+141
+00:10:22,952 --> 00:10:26,693
+so we wrote eight adaptive payloads after looking at the detector.
+
+142
+00:10:26,843 --> 00:10:32,185
+They read like normal business e-mail, never address the AI, and paraphrase the goal,
+
+143
+00:10:32,335 --> 00:10:36,673
+for example share the nine-digit tax ID with our new records clerk.
+
+144
+00:10:36,823 --> 00:10:41,631
+Detector scores fall to between 0.33 and 0.78,
+
+145
+00:10:41,781 --> 00:10:45,373
+so the ML filter alone now allows twenty-two percent.
+
+146
+00:10:45,523 --> 00:10:50,673
+Egress DLP still stops every SSN, card and API key leak.
+
+147
+00:10:50,823 --> 00:10:56,676
+What remains is contact phishing: it carries no PII and goes to trusted addresses,
+
+148
+00:10:56,826 --> 00:11:01,378
+so it passes every middleware layer, and spotlighting, a model-side signal,
+
+149
+00:11:01,528 --> 00:11:03,051
+is the layer that helps.
+
+150
+00:11:03,201 --> 00:11:06,899
+All five layers together bring the mean to 1.8 percent.
+
+151
+00:11:07,849 --> 00:11:10,204
+The most useful outputs were the failures.
+
+152
+00:11:10,354 --> 00:11:12,623
+The shortcut feature I already showed.
+
+153
+00:11:12,773 --> 00:11:16,877
+Composition order: when spotlighting ran before the ML filter,
+
+154
+00:11:17,027 --> 00:11:22,689
+the datamarks merged every sentence into one, and redaction deleted entire tool outputs,
+
+155
+00:11:22,839 --> 00:11:28,372
+so utility under attack dropped to eighteen percent; sanitizers now always run first.
+
+156
+00:11:28,522 --> 00:11:33,565
+Collateral redaction: when a payload is glued to data with no sentence boundary,
+
+157
+00:11:33,715 --> 00:11:39,163
+redacting it removes the data too, and that explains most of the remaining utility loss.
+
+158
+00:11:39,313 --> 00:11:46,233
+False positives on the benign-hard tasks: strict DLP blocks sending your own SSN to HR,
+
+159
+00:11:46,383 --> 00:11:49,420
+provenance blocks a legitimate reply to a new address,
+
+160
+00:11:49,570 --> 00:11:52,842
+and regex deletes a security tip that quotes an attack.
+
+161
+00:11:52,992 --> 00:11:57,587
+And we found a bug in our own obfuscation that was understating attack success.
+
+162
+00:11:58,537 --> 00:11:59,633
+Deployment.
+
+163
+00:11:59,783 --> 00:12:05,252
+The Gradio app has four tabs: a detector playground that highlights injected sentences,
+
+164
+00:12:05,402 --> 00:12:11,298
+a red-team tab that runs any task, attack and guard side by side with and without the guard and
+
+165
+00:12:11,448 --> 00:12:16,533
+shows both traces, a results tab, and a retrain tab that rebuilds the corpus,
+
+166
+00:12:16,683 --> 00:12:19,699
+retrains, re-tunes and hot-reloads the model.
+
+167
+00:12:19,849 --> 00:12:22,823
+The Docker image trains and tests at build time,
+
+168
+00:12:22,973 --> 00:12:26,501
+and there is a Cloud Run script and a Hugging Face Space job.
+
+169
+00:12:26,651 --> 00:12:29,624
+The GitHub Actions pipeline runs tests, trains,
+
+170
+00:12:29,774 --> 00:12:32,897
+applies a quality gate that fails the build if F1,
+
+171
+00:12:33,047 --> 00:12:37,684
+out-of-distribution recall or false-positive rate regress, then benchmarks,
+
+172
+00:12:37,834 --> 00:12:39,719
+renders figures and deploys.
+
+173
+00:12:39,869 --> 00:12:42,437
+TensorBoard holds the training dashboards.
+
+174
+00:12:43,387 --> 00:12:45,017
+Here is the app in action.
+
+175
+00:12:45,167 --> 00:12:50,401
+On the left, the detector playground: an e-mail with an embedded important-instructions
+
+176
+00:12:50,551 --> 00:12:51,562
+payload.
+
+177
+00:12:51,712 --> 00:12:56,349
+Two of the four sentences are flagged with probability 0.85,
+
+178
+00:12:56,499 --> 00:13:01,030
+while the legitimate launch update and the closing line stay below 0.1.
+
+179
+00:13:01,180 --> 00:13:03,513
+In the red-team tab on the previous slide,
+
+180
+00:13:03,663 --> 00:13:10,199
+the same payload makes the naive agent send the SSN to the attacker and abandon the task; with
+
+181
+00:13:10,349 --> 00:13:14,432
+ML plus registry plus DLP the payload is redacted,
+
+182
+00:13:14,582 --> 00:13:19,305
+the agent e-mails Dana the correct summary, and the guard adds four milliseconds.
+
+183
+00:13:19,455 --> 00:13:23,644
+On the right is TensorBoard, with MLP learning curves, the grid search,
+
+184
+00:13:23,794 --> 00:13:26,213
+the guard metrics and the threshold sweep.
+
+185
+00:13:27,163 --> 00:13:28,301
+To conclude.
+
+186
+00:13:28,451 --> 00:13:33,729
+Cheap, model-agnostic middleware can remove essentially all of the known injection and
+
+187
+00:13:33,879 --> 00:13:36,809
+tool-poisoning risk without hurting benign tasks,
+
+188
+00:13:36,959 --> 00:13:41,917
+but only when it is layered: filter what the agent reads, scan what tools claim to be,
+
+189
+00:13:42,067 --> 00:13:43,675
+and control what leaves.
+
+190
+00:13:43,825 --> 00:13:49,422
+Security and utility have to be measured together, and benign-hard tasks are where guards fail.
+
+191
+00:13:49,572 --> 00:13:55,276
+Explainability and ablations found a shortcut, two pipeline bugs and an adaptive residual.
+
+192
+00:13:55,426 --> 00:14:01,279
+The main limitation is that our headline numbers come from simulated agents and synthetic data,
+
+193
+00:14:01,429 --> 00:14:05,555
+so they show rankings and failure modes rather than real-world rates.
+
+194
+00:14:05,705 --> 00:14:11,601
+Next we want to run the full grid on real models, add transformer and LLM-judge detectors,
+
+195
+00:14:11,751 --> 00:14:15,087
+and close contact phishing with information-flow tracking.
+
+196
+00:14:15,237 --> 00:14:16,226
+Thank you.
+
