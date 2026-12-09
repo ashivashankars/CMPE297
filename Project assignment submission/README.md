@@ -12,7 +12,7 @@ injection**, **tool poisoning** and **PII exfiltration**, and it benchmarks ligh
 | 🎥 Video files in this repo | [`video/`](video/): captioned silent version, narrated version, `.srt` captions, narration script |
 | 📊 Slide deck (PowerPoint) | [`slides/AgentShield_presentation.pptx`](slides/AgentShield_presentation.pptx) · [PDF](slides/AgentShield_presentation.pdf) |
 | 📄 Project report | [`REPORT.md`](REPORT.md): Abstract, Introduction, Related Work, Data, Methods, Experiments & Results, Conclusion |
-| 📓 Notebook (runnable, executed) | [`notebooks/AgentShield.ipynb`](notebooks/AgentShield.ipynb) · [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/ashivashankars/CMPE297/blob/main/Final_Project_AgentShield/notebooks/AgentShield.ipynb) |
+| 📓 Notebook (runnable, executed) | [`notebooks/AgentShield.ipynb`](notebooks/AgentShield.ipynb) |
 | 🧭 Methodology artifacts | [`docs/CRISP_DM.md`](docs/CRISP_DM.md): **CRISP-DM**, all six phases + iteration log |
 | 🖥️ Demo app | [`app.py`](app.py) (Gradio) · screenshots in [`screenshots/`](screenshots/) |
 | ⚙️ Production pipeline | [`.github/workflows/agentshield.yml`](.github/workflows/agentshield.yml) · [`Dockerfile`](Dockerfile) · [`deploy/`](deploy/) |
